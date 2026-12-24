@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# MovieLens data (download it separately, do not commit it)
+data/ml-100k/
