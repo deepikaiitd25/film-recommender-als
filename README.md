@@ -49,3 +49,49 @@ python code/step1.py
 ```
 
 The script prints the hand check, the objective at the start and end, real versus predicted ratings, and guesses for the empty cells. It saves the plot to `figures/objective_vs_sweep.png`.
+
+## Step 2: MovieLens data, validation split and baseline
+
+**Goal:** get the real data ready and set a score to beat, before training any model.
+
+### Data
+MovieLens 100K: 943 viewers, 1682 films, 100,000 ratings from 1 to 5.
+Download `ml-100k.zip` from grouplens.org and unzip it inside `data/`, so the files are at `data/ml-100k/u1.base` and `data/ml-100k/u1.test`. The folder is in `.gitignore`, so it is not uploaded.
+
+| File | Ratings | Use |
+|---|---|---|
+| `u1.base` | 80,000 | training and validation |
+| `u1.test` | 20,000 | only for the final score |
+
+Ids in the files start at 1. The code subtracts 1, so viewers are 0 to 942 and films are 0 to 1681.
+
+### Validation split
+`u1.base` is shuffled with a fixed seed (0) and cut into:
+- **72,000** training ratings
+- **8,000** validation ratings, used later to choose d and the penalty
+
+The test file is not touched until the end.
+
+### Baseline: film mean
+For each film, predict the average of its training ratings. Films with no training rating get the overall training mean (3.528).
+
+| Predictor | Validation RMSE |
+|---|---|
+| Overall mean for everything | 1.1296 |
+| Film mean (the baseline) | 1.0293 |
+
+Test RMSE (means from all of `u1.base`): overall mean = ____ , film mean = ____
+
+The film-mean baseline is the score the ALS model has to beat in Step 3.
+
+### Fallback rule
+A model can only predict for a viewer and film it has learned. The rule is:
+- If the viewer or the film has no training rating, predict the film's mean (the overall mean if the film has none either).
+- Otherwise predict the dot product p·q, clipped to the range 1 to 5.
+
+In the training part, 53 films and 0 viewers have no rating. The rule is checked on small made-up vectors, and all four checks pass.
+
+### Run
+```
+python code/step2.py
+```
