@@ -95,3 +95,60 @@ In the training part, 53 films and 0 viewers have no rating. The rule is checked
 ```
 python code/step2.py
 ```
+## Step 3: Choosing d and the penalty, then testing
+
+**Goal:** train the ALS model on the real MovieLens data, choose d and the penalty on validation only, and then report the test score against the film-mean baseline.
+
+### How d and the penalty were chosen (`code/step3.py`)
+Each setting was trained on the 72,000 training ratings for 20 sweeps and scored on the 8,000 validation ratings. The test file was not used. Smaller RMSE is better. The film-mean baseline on validation is 1.0293.
+
+| penalty | d=2 | d=5 | d=10 |
+|---|---|---|---|
+| 0.1 | 0.9469 | 1.0115 | 1.1125 |
+| 0.3 | 0.9409 | 0.9934 | 1.0766 |
+| 1 | 0.9353 | 0.9739 | 1.0290 |
+| 2 | **0.9334** | 0.9568 | 0.9876 |
+| 5 | 0.9458 | **0.9463** | **0.9669** |
+| 10 | 0.9786 | 0.9673 | 0.9738 |
+| 20 | 1.0577 | 1.0476 | 1.0456 |
+| 40 | 1.2306 | 1.2297 | 1.2298 |
+
+What the table shows:
+- **A penalty that is too small overfits.** The model memorises the training ratings, and this hurts most for large d, which has the most numbers to fit.
+- **A penalty that is too large underfits.** It shrinks all the vectors, and so all the predictions, toward 0. The model has no average-rating term, so penalties of 20 and 40 end up worse than the baseline.
+- **With 72,000 ratings, a small d does best.** Bigger d needs a bigger penalty and still does not catch up.
+- **Chosen:** d=2 with penalty 2 (validation RMSE 0.9334). For each d, the best penalty lies inside the grid, not on its edge.
+- In every run the objective never increased after either half-sweep (checked by an assert).
+
+### Test results (`code/step3_test.py`)
+The model was retrained on all 80,000 ratings of `u1.base`, with the best penalty for each d, and scored once on `u1.test` (20,000 ratings).
+
+Film-mean baseline, test RMSE: **1.0334**
+
+| d | penalty | test RMSE |
+|---|---|---|
+| 2 | 2 | **0.9353** |
+| 5 | 5 | 0.9531 |
+| 10 | 5 | 0.9659 |
+
+The test score of d=2 (0.9353) is close to its validation score (0.9334), so choosing the settings on validation did not overfit.
+
+### Frequent vs infrequent films
+Test RMSE, split by how many training ratings the film has:
+
+| films with | test ratings | baseline | d=2 | d=5 | d=10 |
+|---|---|---|---|---|---|
+| no training ratings | 32 | 1.9064 | 1.9064 | 1.9064 | 1.9064 |
+| 1 to 20 ratings | 1565 | 1.2314 | **1.0519** | 1.1948 | 1.1820 |
+| more than 20 ratings | 18403 | 1.0126 | **0.9221** | 0.9271 | 0.9428 |
+
+- **Films with many ratings:** ALS beats the baseline for every d (about 0.09 better for d=2).
+- **Films with few ratings:** the film mean is noisy, so the baseline is worst here. d=2 improves it a lot (1.2314 to 1.0519). d=5 and d=10 help only a little, because a film vector with 5 or 10 numbers overfits when the film has only a few ratings.
+- **Films with no training ratings:** the fallback rule gives every model the overall mean, so all columns are equal. There are only 32 such test ratings.
+- d=2 is best in every group, so no group benefits from a larger d on this data.
+
+### Run
+```
+python code/step3.py
+python code/step3_test.py
+```
