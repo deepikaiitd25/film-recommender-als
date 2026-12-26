@@ -101,23 +101,37 @@ viewer_counts=count_ratings(train_viewers,n_viewers)
 baseline_rmse=rmse(film_means[valid_films],valid_ratings)
 print("film-mean baseline, validation RMSE:",round(baseline_rmse,4))
 
+import matplotlib.pyplot as plt
+
 n_sweeps=20
-best_score=1e9
-best_setting=None
+penalty_values=[0.1,0.3,1,2,5,10,20,40]
+d_values=[2,5,10]
+scores={}
 
 print("d  penalty  validation RMSE")
-for d in [2,5,10]:
-    for penalty_weight in [0.1,0.3,1,2,5]:
+for d in d_values:
+    for penalty_weight in penalty_values:
         objective_history,sweep_ends=run_als(training,d,penalty_weight,n_sweeps,0)
         for i in range(1,len(objective_history)):
             assert objective_history[i]<=objective_history[i-1]+1e-6
         viewer_vectors,film_vectors=sweep_ends[-1]
         predictions=predict_with_fallback(valid_viewers,valid_films,viewer_vectors,film_vectors,viewer_counts,film_counts,film_means)
-        score=rmse(predictions,valid_ratings)
-        print(d,penalty_weight,round(score,4))
-        if score<best_score:
-            best_score=score
-            best_setting=(d,penalty_weight)
+        scores[(d,penalty_weight)]=rmse(predictions,valid_ratings)
+        print(d,penalty_weight,round(scores[(d,penalty_weight)],4))
 
-print("best setting (d, penalty):",best_setting,"validation RMSE:",round(best_score,4))
 print("film-mean baseline:",round(baseline_rmse,4))
+for d in d_values:
+    best_penalty=min(penalty_values,key=lambda p:scores[(d,p)])
+    print("best for d =",d,"is penalty",best_penalty,"with validation RMSE",round(scores[(d,best_penalty)],4))
+best_setting=min(scores,key=scores.get)
+print("overall best (d, penalty):",best_setting,"validation RMSE:",round(scores[best_setting],4))
+
+plt.figure(figsize=(7,4.5))
+for d in d_values:
+    plt.plot(penalty_values,[scores[(d,p)] for p in penalty_values],marker="o",label="d="+str(d))
+plt.axhline(baseline_rmse,color="gray",linestyle="--",label="film-mean baseline")
+plt.xscale("log")
+plt.xlabel("penalty")
+plt.ylabel("validation RMSE")
+plt.legend()
+plt.savefig(os.path.join(repo_folder,"figures","validation_grid.png"),dpi=150,bbox_inches="tight")
